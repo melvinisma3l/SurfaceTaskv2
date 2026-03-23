@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SurfaceTask | Mi Cuenta</title>
+    <link rel="icon" type="image/jpeg" href="../ASSETS/Icon.jpg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <script src="../JS/config.js"></script>
+    <script src="../JS/app.js"></script>
+    <script src="../JS/global.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: { extend: {
+                colors: { primary:'#00B4D8', primaryHover:'#0077A8', dark:'#1A1A2E', textMain:'#5E6472', neutral:'#F4F4F6', lightCyan:'#E8F8FC' },
+                fontFamily: { space:['"Space Grotesk"','sans-serif'], inter:['"Inter"','sans-serif'] }
+            }}
+        }
+    </script>
+    <style>
+        [x-cloak]{display:none!important}
+        .tab-btn { @apply px-5 py-2.5 rounded-full font-inter font-semibold text-sm transition-all duration-200; }
+        .tab-btn.active { background:#00B4D8; color:white; box-shadow:0 4px 12px rgba(0,180,216,.3); }
+        .tab-btn:not(.active) { color:#5E6472; }
+        .tab-btn:not(.active):hover { background:#F4F4F6; }
+        .inp { width:100%; border:1.5px solid #e5e7eb; padding:.875rem 1rem; border-radius:.875rem; outline:none; transition:border-color .2s,box-shadow .2s; font-family:'Inter',sans-serif; font-size:.9rem; color:#1A1A2E; background:#FAFAFA; }
+        .inp:focus { border-color:#00B4D8; box-shadow:0 0 0 3px rgba(0,180,216,.1); background:#fff; }
+        .badge-pending  { background:#FEF3C7; color:#92400E; }
+        .badge-progress { background:#DBEAFE; color:#1E40AF; }
+        .badge-done     { background:#D1FAE5; color:#065F46; }
+        .badge-cancelled{ background:#FEE2E2; color:#991B1B; }
+    </style>
+</head>
+<body class="font-inter text-textMain bg-neutral antialiased" x-data="PerfilApp()" x-init="boot()">
+
+<!-- NAV -->
+<nav class="bg-dark text-white border-b border-white/10 sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+        <a href="index.html" class="flex items-center gap-2 font-space font-bold text-xl">
+            <img src="../ASSETS/Icon.jpg" alt="Logo" class="w-7 h-7 rounded-lg object-cover">
+            Surface<span class="text-primary">Task</span>
+        </a>
+        <div class="flex items-center gap-3">
+            <button onclick="goToCheckout()" class="bg-primary hover:bg-primaryHover text-white font-semibold text-sm px-5 py-2 rounded-full transition">Nuevo pedido</button>
+            <button @click="logout()" class="text-white/50 hover:text-white text-sm border border-white/20 px-4 py-2 rounded-full transition">Salir</button>
+        </div>
+    </div>
+</nav>
+
+<!-- HEADER -->
+<div class="bg-dark text-white pb-20 pt-10">
+    <div class="max-w-6xl mx-auto px-4">
+        <div class="flex items-center gap-5">
+            <!-- Avatar -->
+            <div class="w-20 h-20 rounded-2xl flex items-center justify-center text-3xl font-space font-bold text-white flex-shrink-0"
+                 style="background:linear-gradient(135deg,#00B4D8,#0077A8)"
+                 x-text="user ? user.name.charAt(0).toUpperCase() : '?'"></div>
+            <div>
+                <h1 class="font-space font-bold text-2xl" x-text="user ? user.name : 'Cargando...'"></h1>
+                <p class="text-white/60 text-sm mt-0.5" x-text="user ? user.email : ''"></p>
+                <span class="inline-flex items-center gap-1.5 mt-2 text-xs font-inter font-semibold text-primary bg-primary/10 border border-primary/20 px-3 py-1 rounded-full">
+                    <span class="w-1.5 h-1.5 rounded-full bg-primary"></span> Cliente activo
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TABS -->
+<div class="max-w-6xl mx-auto px-4 -mt-6 relative z-10">
+    <div class="bg-white rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.06)] p-2 flex gap-1 border border-gray-100 w-fit">
+        <button @click="tab='pedidos'" :class="tab==='pedidos'?'active':''" class="tab-btn">📦 Mis pedidos</button>
+        <button @click="tab='perfil'"  :class="tab==='perfil'?'active':''"  class="tab-btn">👤 Mi perfil</button>
+        <button @click="tab='seguridad'" :class="tab==='seguridad'?'active':''" class="tab-btn">🔒 Seguridad</button>
+    </div>
+</div>
+
+<!-- CONTENT -->
+<div class="max-w-6xl mx-auto px-4 py-8 pb-20">
+
+    <!-- ── PEDIDOS ── -->
+    <div x-show="tab==='pedidos'" x-cloak>
+        <!-- Stats -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <template x-for="s in stats" :key="s.label">
+                <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+                    <div class="text-2xl mb-1" x-text="s.icon"></div>
+                    <div class="font-space font-bold text-2xl text-dark" x-text="s.value"></div>
+                    <div class="font-inter text-xs text-textMain mt-0.5" x-text="s.label"></div>
+                </div>
+            </template>
+        </div>
+
+        <!-- Lista de pedidos -->
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.04)] overflow-hidden">
+            <div class="p-6 border-b border-gray-50 flex items-center justify-between">
+                <h2 class="font-space font-bold text-lg text-dark">Historial de pedidos</h2>
+                <button onclick="goToCheckout()" class="text-sm font-semibold text-primary hover:text-primaryHover transition flex items-center gap-1">
+                    + Nuevo pedido
+                </button>
+            </div>
+
+            <!-- Loading -->
+            <div x-show="loadingOrders" class="p-12 text-center">
+                <svg class="w-8 h-8 animate-spin text-primary mx-auto mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                <p class="text-sm text-textMain">Cargando pedidos...</p>
+            </div>
+
+            <!-- Sin pedidos -->
+            <div x-show="!loadingOrders && orders.length===0" class="p-16 text-center">
+                <div class="text-6xl mb-4">📭</div>
+                <h3 class="font-space font-bold text-dark text-lg mb-2">Aún no tienes pedidos</h3>
+                <p class="text-textMain text-sm mb-6">Cuando hagas tu primer pedido aparecerá aquí con todo el seguimiento.</p>
+                <button onclick="goToCheckout()" class="bg-primary hover:bg-primaryHover text-white font-semibold px-6 py-3 rounded-full transition shadow-[0_4px_14px_rgba(0,180,216,.3)]">
+                    Hacer mi primer pedido
+                </button>
+            </div>
+
+            <!-- Pedidos -->
+            <div x-show="!loadingOrders && orders.length>0">
+                <template x-for="order in orders" :key="order.id">
+                    <div class="p-5 border-b border-gray-50 last:border-0 hover:bg-neutral/50 transition-colors duration-150 cursor-pointer"
+                         @click="selectedOrder=order; tab='detalle'">
+                        <div class="flex items-start justify-between gap-4">
+                            <div class="flex items-start gap-4">
+                                <div class="w-11 h-11 rounded-xl bg-lightCyan border border-primary/20 flex items-center justify-center text-xl flex-shrink-0"
+                                     x-text="order.icon || '📋'"></div>
+                                <div>
+                                    <div class="font-space font-bold text-dark text-sm" x-text="order.service"></div>
+                                    <div class="text-xs text-textMain mt-0.5" x-text="order.desc ? order.desc.substring(0,60)+'...' : ''"></div>
+                                    <div class="text-xs text-textMain/60 mt-1" x-text="'Pedido #'+order.id.substring(0,8).toUpperCase()"></div>
+                                </div>
+                            </div>
+                            <div class="text-right flex-shrink-0">
+                                <div class="font-space font-bold text-dark text-sm" x-text="'RD$'+order.total.toLocaleString()"></div>
+                                <span class="inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full mt-1"
+                                      :class="{'badge-pending':order.status==='pendiente','badge-progress':order.status==='en_proceso','badge-done':order.status==='completado','badge-cancelled':order.status==='cancelado'}"
+                                      x-text="statusLabel(order.status)"></span>
+                                <div class="text-xs text-textMain/50 mt-1" x-text="formatDate(order.createdAt)"></div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── DETALLE PEDIDO ── -->
+    <div x-show="tab==='detalle'" x-cloak>
+        <button @click="tab='pedidos'" class="flex items-center gap-2 text-sm font-semibold text-textMain hover:text-dark mb-6 transition">
+            ← Volver a pedidos
+        </button>
+        <template x-if="selectedOrder">
+            <div class="grid md:grid-cols-3 gap-6">
+                <!-- Info principal -->
+                <div class="md:col-span-2 space-y-5">
+                    <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+                        <div class="flex items-center gap-3 mb-5">
+                            <div class="w-12 h-12 rounded-xl bg-lightCyan border border-primary/20 flex items-center justify-center text-2xl" x-text="selectedOrder.icon||'📋'"></div>
+                            <div>
+                                <h2 class="font-space font-bold text-dark text-lg" x-text="selectedOrder.service"></h2>
+                                <p class="text-xs text-textMain" x-text="'Pedido #'+selectedOrder.id.substring(0,8).toUpperCase()"></p>
+                            </div>
+                            <span class="ml-auto text-xs font-semibold px-3 py-1 rounded-full"
+                                  :class="{'badge-pending':selectedOrder.status==='pendiente','badge-progress':selectedOrder.status==='en_proceso','badge-done':selectedOrder.status==='completado','badge-cancelled':selectedOrder.status==='cancelado'}"
+                                  x-text="statusLabel(selectedOrder.status)"></span>
+                        </div>
+                        <div class="space-y-3 text-sm">
+                            <div class="flex justify-between py-2 border-b border-gray-50">
+                                <span class="text-textMain">Descripción</span>
+                                <span class="text-dark font-medium text-right max-w-xs" x-text="selectedOrder.desc"></span>
+                            </div>
+                            <div class="flex justify-between py-2 border-b border-gray-50">
+                                <span class="text-textMain">Complejidad</span>
+                                <span class="text-dark font-medium capitalize" x-text="selectedOrder.complexity"></span>
+                            </div>
+                            <div class="flex justify-between py-2 border-b border-gray-50">
+                                <span class="text-textMain">Fecha límite</span>
+                                <span class="text-dark font-medium" x-text="selectedOrder.deadline||'No especificada'"></span>
+                            </div>
+                            <div class="flex justify-between py-2 border-b border-gray-50">
+                                <span class="text-textMain">WhatsApp</span>
+                                <span class="text-dark font-medium" x-text="selectedOrder.phone"></span>
+                            </div>
+                            <div class="flex justify-between py-2">
+                                <span class="text-textMain">Fecha del pedido</span>
+                                <span class="text-dark font-medium" x-text="formatDate(selectedOrder.createdAt)"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Resumen de pago -->
+                <div class="space-y-5">
+                    <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+                        <h3 class="font-space font-bold text-dark mb-4">Resumen de pago</h3>
+                        <div class="space-y-3 text-sm">
+                            <div class="flex justify-between"><span class="text-textMain">Total del servicio</span><span class="font-bold text-dark" x-text="'RD$'+selectedOrder.total.toLocaleString()"></span></div>
+                            <div class="flex justify-between"><span class="text-textMain">Depósito pagado (25%)</span><span class="font-bold text-green-600" x-text="'RD$'+selectedOrder.deposit.toLocaleString()"></span></div>
+                            <div class="border-t border-gray-100 pt-3 flex justify-between"><span class="text-textMain">Restante al aprobar</span><span class="font-bold text-dark" x-text="'RD$'+(selectedOrder.total-selectedOrder.deposit).toLocaleString()"></span></div>
+                        </div>
+                    </div>
+                    <div class="bg-lightCyan rounded-2xl p-5 border border-primary/20 text-sm text-dark">
+                        <div class="font-semibold mb-1">🛡️ Tu dinero está protegido</div>
+                        <p class="text-textMain text-xs leading-relaxed">El 75% restante solo se cobra cuando apruebes el resultado final.</p>
+                    </div>
+                </div>
+            </div>
+        </template>
+    </div>
+
+    <!-- ── PERFIL ── -->
+    <div x-show="tab==='perfil'" x-cloak>
+        <div class="max-w-xl">
+            <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+                <h2 class="font-space font-bold text-dark text-xl mb-6">Información personal</h2>
+                <div class="space-y-5">
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Nombre completo</label>
+                        <input x-model="profileForm.name" type="text" class="inp" placeholder="Tu nombre">
+                    </div>
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Correo electrónico</label>
+                        <input :value="user ? user.email : ''" type="email" class="inp opacity-60 cursor-not-allowed" disabled>
+                        <p class="text-xs text-textMain/60 mt-1">El correo no se puede cambiar.</p>
+                    </div>
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">WhatsApp</label>
+                        <input x-model="profileForm.phone" type="tel" class="inp" placeholder="+1 809 000 0000">
+                    </div>
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Dirección (opcional)</label>
+                        <input x-model="profileForm.address" type="text" class="inp" placeholder="Santo Domingo, RD">
+                    </div>
+                    <div x-show="profileMsg" class="py-2 px-4 rounded-xl text-sm font-semibold"
+                         :class="profileMsg.type==='ok'?'bg-green-50 text-green-700 border border-green-200':'bg-red-50 text-red-700 border border-red-200'"
+                         x-text="profileMsg.text"></div>
+                    <button @click="saveProfile()" :disabled="savingProfile"
+                            class="w-full py-3.5 rounded-xl font-semibold text-white transition-all"
+                            :class="savingProfile?'bg-primary/60 cursor-not-allowed':'bg-dark hover:bg-primary'">
+                        <span x-show="!savingProfile">Guardar cambios</span>
+                        <span x-show="savingProfile">Guardando...</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── SEGURIDAD ── -->
+    <div x-show="tab==='seguridad'" x-cloak>
+        <div class="max-w-xl">
+            <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+                <h2 class="font-space font-bold text-dark text-xl mb-2">Cambiar contraseña</h2>
+                <p class="text-sm text-textMain mb-6">Por seguridad, recibirás un correo de verificación.</p>
+                <div class="space-y-4" x-show="!usingFirebase">
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Contraseña actual</label>
+                        <input x-model="passForm.current" type="password" class="inp" placeholder="••••••••">
+                    </div>
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Nueva contraseña</label>
+                        <input x-model="passForm.newPass" type="password" class="inp" placeholder="Mín. 6 caracteres">
+                    </div>
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Confirmar nueva</label>
+                        <input x-model="passForm.confirm" type="password" class="inp" placeholder="Repite">
+                    </div>
+                    <div x-show="passMsg" class="py-2 px-4 rounded-xl text-sm font-semibold"
+                         :class="passMsg.type==='ok'?'bg-green-50 text-green-700 border border-green-200':'bg-red-50 text-red-700 border border-red-200'"
+                         x-text="passMsg.text"></div>
+                    <button @click="changePass()" :disabled="changingPass"
+                            class="w-full py-3.5 rounded-xl font-semibold text-white transition-all"
+                            :class="changingPass?'bg-primary/60 cursor-not-allowed':'bg-dark hover:bg-primary'">
+                        <span x-show="!changingPass">Cambiar contraseña</span>
+                        <span x-show="changingPass">Procesando...</span>
+                    </button>
+                </div>
+                <div x-show="usingFirebase" class="space-y-4">
+                    <div x-show="passMsg" class="py-2 px-4 rounded-xl text-sm font-semibold"
+                         :class="passMsg.type==='ok'?'bg-green-50 text-green-700 border border-green-200':'bg-red-50 text-red-700 border border-red-200'"
+                         x-text="passMsg.text"></div>
+                    <button @click="sendResetEmail()" :disabled="changingPass"
+                            class="w-full py-3.5 rounded-xl font-semibold text-white transition-all"
+                            :class="changingPass?'bg-primary/60 cursor-not-allowed':'bg-dark hover:bg-primary'">
+                        <span x-show="!changingPass">Enviar correo de restablecimiento</span>
+                        <span x-show="changingPass">Enviando...</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Zona de peligro -->
+            <div class="bg-white rounded-2xl p-8 border border-red-100 shadow-[0_2px_10px_rgba(0,0,0,0.04)] mt-5">
+                <h2 class="font-space font-bold text-red-600 text-lg mb-2">Zona de peligro</h2>
+                <p class="text-sm text-textMain mb-5">Cerrar sesión en todos los dispositivos.</p>
+                <button @click="logout()" class="w-full py-3.5 rounded-xl font-semibold text-red-600 border-2 border-red-200 hover:bg-red-50 transition-all">
+                    Cerrar sesión
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+function PerfilApp() {
+    return {
+        tab: 'pedidos',
+        user: null,
+        orders: [],
+        loadingOrders: true,
+        selectedOrder: null,
+        profileForm: { name:'', phone:'', address:'' },
+        passForm: { current:'', newPass:'', confirm:'' },
+        profileMsg: null,
+        passMsg: null,
+        savingProfile: false,
+        changingPass: false,
+        usingFirebase: false,
+
+        get stats() {
+            const total   = this.orders.length;
+            const active  = this.orders.filter(o=>o.status==='en_proceso').length;
+            const done    = this.orders.filter(o=>o.status==='completado').length;
+            const spent   = this.orders.reduce((a,o)=>a+(o.deposit||0),0);
+            return [
+                { icon:'📦', value: total,              label: 'Pedidos totales' },
+                { icon:'⚙️', value: active,             label: 'En proceso' },
+                { icon:'✅', value: done,               label: 'Completados' },
+                { icon:'💳', value: 'RD$'+spent.toLocaleString(), label: 'Invertido' },
+            ];
+        },
+
+        async boot() {
+            // Esperar a que global.js esté listo
+            await new Promise(r => setTimeout(r, 300));
+
+            const cached = safeStorage.getItem('st_user');
+            if (!cached) { window.location.href = 'index.html'; return; }
+
+            try { this.user = JSON.parse(cached); } catch(e) { window.location.href = 'index.html'; return; }
+
+            this.profileForm.name    = this.user.name    || '';
+            this.profileForm.phone   = this.user.phone   || '';
+            this.profileForm.address = this.user.address || '';
+            this.usingFirebase       = typeof _fbReady !== 'undefined' && _fbReady;
+
+            await this.loadOrders();
+
+            // Si Firebase está activo, escuchar cambios de perfil en tiempo real
+            if (this.usingFirebase && ST_AUTH) {
+                ST_AUTH.onAuthStateChanged(fbUser => {
+                    if (!fbUser) { window.location.href = 'index.html'; return; }
+                    this.user = { uid:fbUser.uid, name:fbUser.displayName||'', email:fbUser.email };
+                    this.profileForm.name = this.user.name;
+                });
+            }
+        },
+
+        async loadOrders() {
+            this.loadingOrders = true;
+            try {
+                if (typeof _fbReady !== 'undefined' && _fbReady && ST_DB && this.user.uid) {
+                    // Cargar desde Firestore
+                    const snap = await ST_DB.collection('orders')
+                        .where('userId', '==', this.user.uid)
+                        .orderBy('createdAt', 'desc')
+                        .limit(50)
+                        .get();
+                    this.orders = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+                } else {
+                    // Fallback: localStorage
+                    const all = JSON.parse(safeStorage.getItem('st_orders') || '[]');
+                    this.orders = all.filter(o => o.userEmail === (this.user.email||''));
+                }
+            } catch(e) {
+                console.error('Error cargando pedidos:', e);
+                this.orders = [];
+            }
+            this.loadingOrders = false;
+        },
+
+        async saveProfile() {
+            this.savingProfile = true;
+            this.profileMsg = null;
+            try {
+                const updated = { ...this.user, name:this.profileForm.name, phone:this.profileForm.phone, address:this.profileForm.address };
+
+                if (typeof _fbReady !== 'undefined' && _fbReady && ST_DB && this.user.uid) {
+                    // Guardar en Firestore
+                    await ST_DB.collection('users').doc(this.user.uid).set({
+                        name:    this.profileForm.name,
+                        phone:   this.profileForm.phone,
+                        address: this.profileForm.address,
+                        email:   this.user.email,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                    // Actualizar displayName en Firebase Auth
+                    if (ST_AUTH.currentUser) {
+                        await ST_AUTH.currentUser.updateProfile({ displayName: this.profileForm.name });
+                    }
+                }
+
+                safeStorage.setItem('st_user', JSON.stringify(updated));
+                this.user = updated;
+                updateNavAuth();
+                this.profileMsg = { type:'ok', text:'✅ Perfil actualizado correctamente.' };
+            } catch(e) {
+                this.profileMsg = { type:'err', text:'Error al guardar. Intenta de nuevo.' };
+            }
+            this.savingProfile = false;
+            setTimeout(() => this.profileMsg = null, 4000);
+        },
+
+        async sendResetEmail() {
+            this.changingPass = true;
+            this.passMsg = null;
+            try {
+                await ST_AUTH.sendPasswordResetEmail(this.user.email);
+                this.passMsg = { type:'ok', text:'✅ Correo enviado. Revisa tu bandeja de entrada.' };
+            } catch(e) {
+                this.passMsg = { type:'err', text:'Error al enviar. Intenta de nuevo.' };
+            }
+            this.changingPass = false;
+        },
+
+        async changePass() {
+            this.passMsg = null;
+            const { current, newPass, confirm } = this.passForm;
+            if (!current||!newPass||!confirm) { this.passMsg={type:'err',text:'Completa todos los campos.'}; return; }
+            if (newPass.length<6) { this.passMsg={type:'err',text:'Mínimo 6 caracteres.'}; return; }
+            if (newPass!==confirm) { this.passMsg={type:'err',text:'Las contraseñas no coinciden.'}; return; }
+            this.changingPass = true;
+            try {
+                // Fallback localStorage
+                const users = JSON.parse(safeStorage.getItem('st_users')||'[]');
+                const idx = users.findIndex(u=>u.email===this.user.email && u.password===btoa(current));
+                if (idx<0) { this.passMsg={type:'err',text:'Contraseña actual incorrecta.'}; this.changingPass=false; return; }
+                users[idx].password = btoa(newPass);
+                safeStorage.setItem('st_users', JSON.stringify(users));
+                this.passMsg={type:'ok',text:'✅ Contraseña actualizada.'};
+                this.passForm={current:'',newPass:'',confirm:''};
+            } catch(e) { this.passMsg={type:'err',text:'Error al cambiar la contraseña.'}; }
+            this.changingPass = false;
+            setTimeout(()=>this.passMsg=null, 4000);
+        },
+
+        logout() {
+            if (window.__stAuth) window.__stAuth.logout();
+            else { safeStorage.removeItem('st_user'); window.location.href = 'index.html'; }
+        },
+
+        statusLabel(s) {
+            return { pendiente:'Pendiente', en_proceso:'En proceso', completado:'Completado', cancelado:'Cancelado' }[s] || s;
+        },
+
+        formatDate(ts) {
+            if (!ts) return '';
+            let d;
+            if (ts.toDate) d = ts.toDate();
+            else if (ts.seconds) d = new Date(ts.seconds*1000);
+            else d = new Date(ts);
+            return d.toLocaleDateString('es-DO', { day:'numeric', month:'short', year:'numeric' });
+        }
+    };
+}
+</script>
+</body>
+</html>

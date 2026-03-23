@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sobre Nosotros | SurfaceTask</title>
+    <meta name="description" content="Conoce la misión, visión, valores y el equipo de trabajo detrás de SurfaceTask. Personas reales dedicadas a impulsar tus metas digitales.">
+    <meta name="theme-color" content="#1A1A2E">
+    <link rel="icon" type="image/jpeg" href="../ASSETS/Icon.jpg">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <script src="../JS/config.js"></script>
+    <script src="../JS/app.js"></script>
+    <script src="../JS/global.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link rel="stylesheet" href="../CSS/styles.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#00B4D8',
+                        primaryHover: '#0077A8',
+                        dark: '#1A1A2E',
+                        lightCyan: '#E8F8FC',
+                        textMain: '#5E6472',
+                        white: '#FFFFFF',
+                        neutral: '#F4F4F6'
+                    },
+                    fontFamily: {
+                        space: ['"Space Grotesk"', 'sans-serif'],
+                        inter: ['"Inter"', 'sans-serif']
+                    },
+                    animation: {
+                        'blob': 'blob 10s infinite',
+                        'text-shimmer': 'text-shimmer 3s ease-out infinite alternate',
+                        'float': 'float 6s ease-in-out infinite',
+                        'float-delayed': 'float 6s ease-in-out 3s infinite',
+                        'glow-pulse': 'glow-pulse 3s infinite alternate'
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' }
+                        },
+                        'text-shimmer': {
+                            '0%': { backgroundPosition: '0% 50%' },
+                            '100%': { backgroundPosition: '100% 50%' }
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-15px)' }
+                        },
+                        'glow-pulse': {
+                            '0%': { opacity: '0.4', transform: 'scale(0.95)' },
+                            '100%': { opacity: '1', transform: 'scale(1.05)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="font-inter text-textMain bg-neutral antialiased overflow-x-hidden selection:bg-primary selection:text-white">
+
+    <!-- ==========================================
+         1. NAVBAR COMPLETA (Fija, Funcional y Accesible)
+         ========================================== -->
+    <nav x-data="{ mobileMenuOpen: false, scrolled: false }" @scroll.window="scrolled = (window.pageYOffset > 20)" :class="scrolled ? 'bg-dark/90 backdrop-blur-xl border-white/10 shadow-lg py-1' : 'bg-transparent border-transparent py-4'" class="fixed w-full z-50 text-white transition-all duration-300 border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <!-- Logo -->
+                <a href="index.html" class="flex items-center gap-2 font-space font-bold text-2xl tracking-tight outline-none px-1 group">
+                    <img src="../ASSETS/Icon.jpg" alt="SurfaceTask Logo" class="w-8 h-8 rounded-lg object-cover shadow-[0_0_10px_rgba(0,180,216,0.2)] group-hover:shadow-[0_0_20px_rgba(0,180,216,0.6)] group-hover:scale-110 transition-all duration-500">
+                    <span class="group-hover:animate-text-shimmer bg-[length:200%_auto] group-hover:bg-clip-text group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-white group-hover:via-primary group-hover:to-white transition-all duration-500">Surface<span class="text-primary group-hover:text-transparent transition-colors duration-500">Task</span></span>
+                </a>
+                
+                <!-- Enlaces Desktop -->
+                <div class="hidden md:flex items-center space-x-8 font-inter font-medium text-gray-300 text-sm md:mr-12 lg:mr-24">
+                    <a href="index.html" class="hover:text-white transition">Inicio</a>
+                    <a href="servicios.html" class="hover:text-white transition">Servicios</a>
+                    <a href="precios.html" class="hover:text-white transition">Precios</a>
+                    <a href="nosotros.html" class="bg-primary hover:bg-primaryHover text-white font-semibold px-6 py-2.5 rounded-full transition shadow-[0_4px_14px_rgba(0,180,216,0.3)] hover:shadow-[0_6px_20px_rgba(0,180,216,0.4)] hover:-translate-y-0.5 focus:ring-2 focus:ring-offset-2 focus:ring-offset-dark focus:ring-primary outline-none">Nosotros</a>
+                    <a href="contacto.html" class="hover:text-white transition">Contacto</a>
+                </div>
+                
+                <!-- Botón Hamburguesa Accesible -->
+                <button @click="mobileMenuOpen = !mobileMenuOpen" :aria-expanded="mobileMenuOpen" aria-haspopup="true" aria-label="Abrir menú principal" aria-controls="mobile-menu" class="md:hidden text-white focus:outline-none focus:ring-2 focus:ring-primary rounded-lg p-2 transition hover:bg-white/10">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Menú Móvil -->
+        <div id="mobile-menu" x-show="mobileMenuOpen" x-transition x-cloak class="md:hidden bg-dark pb-6 px-4 font-inter font-normal border-t border-white/10 shadow-xl text-gray-300">
+            <a href="index.html" @click="mobileMenuOpen = false" class="mobile-link block py-3 hover:text-white transition border-b border-white/5">Inicio</a>
+            <a href="servicios.html" @click="mobileMenuOpen = false" class="mobile-link block py-3 hover:text-white transition border-b border-white/5">Servicios</a>
+            <a href="precios.html" @click="mobileMenuOpen = false" class="mobile-link block py-3 hover:text-white transition border-b border-white/5">Precios</a>
+            <a href="nosotros.html" @click="mobileMenuOpen = false" class="mobile-link block py-3 text-primary font-bold border-b border-white/5">Nosotros</a>
+            <a href="contacto.html" @click="mobileMenuOpen = false" class="mobile-link block py-3 hover:text-white transition">Contacto</a>
+        </div>
+    </nav>
+
+    <main x-data="aboutLogic()">
+        <header class="relative bg-dark text-white pt-40 pb-32 overflow-hidden">
+            <!-- Textura de Ruido Artística -->
+            <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC4wMykiLz48L3N2Zz4=')] opacity-50 z-0 pointer-events-none"></div>
+            
+            <div class="absolute top-1/4 right-0 w-[50rem] h-[50rem] bg-primary/40 rounded-full mix-blend-screen filter blur-[150px] animate-blob pointer-events-none"></div>
+            <div class="absolute bottom-0 left-1/4 w-[40rem] h-[40rem] bg-purple-600/40 rounded-full mix-blend-screen filter blur-[150px] animate-blob pointer-events-none" style="animation-delay: 2s;"></div>
+            
+            <!-- Floating Sparks -->
+            <div class="absolute top-1/3 left-1/4 w-2 h-2 bg-white rounded-full shadow-[0_0_10px_rgba(255,255,255,0.8)] animate-float-delayed pointer-events-none"></div>
+            <div class="absolute top-1/2 right-1/3 w-3 h-3 bg-primary rounded-full shadow-[0_0_15px_rgba(0,180,216,0.8)] animate-float pointer-events-none" style="animation-delay: 1.5s;"></div>
+            <div class="absolute bottom-1/3 left-1/2 w-2 h-2 bg-purple-400 rounded-full shadow-[0_0_10px_rgba(168,85,247,0.8)] animate-float pointer-events-none" style="animation-delay: 0.5s;"></div>
+            <div class="absolute top-1/4 right-1/4 w-1.5 h-1.5 bg-blue-400 rounded-full shadow-[0_0_10px_rgba(96,165,250,0.8)] animate-float-delayed pointer-events-none" style="animation-delay: 2.5s;"></div>
+            
+            <div class="max-w-7xl mx-auto px-4 relative z-10 text-center animate-on-scroll">
+                <div class="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm shadow-sm mb-8">
+                    <span class="relative flex h-3 w-3"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span class="relative inline-flex rounded-full h-3 w-3 bg-primary"></span></span>
+                    <span class="text-white/80 font-inter text-sm font-medium tracking-wide">Descubre quiénes somos</span>
+                </div>
+                <h1 class="font-space font-bold text-5xl md:text-6xl lg:text-[4.5rem] tracking-tight leading-[1.1] mb-6 relative z-10">Detrás de <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary via-blue-300 to-purple-500 bg-[length:200%_auto] animate-text-shimmer drop-shadow-[0_0_20px_rgba(0,180,216,0.6)]">SurfaceTask</span></h1>
+                <p class="font-inter text-lg md:text-xl text-gray-400 max-w-2xl mx-auto leading-relaxed">Trato amable y personalizado. No somos un bot, somos un equipo real dedicado a impulsar tus metas digitales con calidad SaaS.</p>
+            </div>
+        </header>
+
+        <section class="py-24 relative z-20 -mt-10 animate-on-scroll">
+            <div class="max-w-6xl mx-auto px-4 grid md:grid-cols-2 gap-8">
+                <!-- Misión -->
+                <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-dark text-white rounded-[2.5rem] p-10 lg:p-14 shadow-[0_20px_60px_rgba(0,0,0,0.15)] hover:shadow-[0_30px_70px_rgba(0,180,216,0.15)] hover:border-primary/30 hover:-translate-y-2 transition-all duration-500 group border border-white/10 relative overflow-hidden flex flex-col">
+                    <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(800px circle at ${mouseX}px ${mouseY}px, rgba(0, 180, 216, 0.15), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                    <div class="absolute inset-0 bg-gradient-to-tr from-dark via-dark to-primary/20 z-0"></div>
+                    <div class="absolute top-0 right-0 w-64 h-64 bg-primary/20 rounded-full blur-[80px] pointer-events-none z-0 transform translate-x-1/3 -translate-y-1/3 group-hover:bg-primary/30 transition duration-700"></div>
+                    <div class="w-16 h-16 bg-white/10 backdrop-blur-md text-4xl flex items-center justify-center rounded-2xl mb-8 shadow-sm border border-white/20 transform group-hover:scale-110 group-hover:-rotate-3 transition duration-500 relative z-10">🎯</div>
+                    <h3 class="font-space font-bold text-4xl mb-6 tracking-tight relative z-10">Nuestra Misión</h3>
+                    <p class="font-inter text-white/80 text-lg leading-relaxed relative z-10">Brindar soluciones digitales profesionales y accesibles, ahorrándole tiempo valioso al cliente para que pueda enfocarse plenamente en lo que realmente importa: sus metas principales.</p>
+                </div>
+                <!-- Visión -->
+                <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-dark text-white rounded-[2.5rem] p-10 lg:p-14 shadow-[0_20px_60px_rgba(0,0,0,0.15)] hover:shadow-[0_30px_70px_rgba(0,180,216,0.15)] hover:border-primary/30 hover:-translate-y-2 transition-all duration-500 group border border-white/10 relative overflow-hidden flex flex-col">
+                    <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(800px circle at ${mouseX}px ${mouseY}px, rgba(0, 180, 216, 0.15), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                    <div class="absolute inset-0 bg-gradient-to-tr from-dark via-dark to-primary/20 z-0"></div>
+                    <div class="absolute top-0 right-0 w-64 h-64 bg-primary/20 rounded-full blur-[80px] pointer-events-none z-0 transform translate-x-1/3 -translate-y-1/3 group-hover:bg-primary/30 transition duration-700"></div>
+                    <div class="w-16 h-16 bg-white/10 backdrop-blur-md text-4xl flex items-center justify-center rounded-2xl mb-8 shadow-sm border border-white/20 transform group-hover:scale-110 group-hover:-rotate-3 transition duration-500 relative z-10">👁️</div>
+                    <h3 class="font-space font-bold text-4xl mb-6 tracking-tight relative z-10">Nuestra Visión</h3>
+                    <p class="font-inter text-white/80 text-lg leading-relaxed relative z-10">Ser la plataforma de servicios digitales de referencia en el mercado hispanohablante para 2027, destacando por nuestra eficiencia, transparencia y calidad inigualable en cada entrega.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="py-32 bg-white border-y border-gray-100 relative animate-on-scroll">
+            <div class="max-w-7xl mx-auto px-4">
+                <div class="text-center mb-16">
+                    <span class="text-primary font-inter font-bold tracking-widest uppercase text-xs bg-primary/10 px-4 py-2 rounded-full mb-4 inline-block shadow-sm">Nuestros Pilares</span>
+                    <h2 class="font-space font-bold text-4xl md:text-5xl text-dark mb-4 tracking-tight">Valores que nos definen</h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-white p-8 md:p-10 rounded-[2rem] border border-gray-100 hover:border-primary/20 hover:shadow-[0_15px_50px_rgba(0,180,216,0.08)] hover:-translate-y-1 transition-all duration-500 group relative overflow-hidden">
+                        <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(0, 180, 216, 0.05), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                        <div class="relative z-10">
+                            <div class="w-14 h-14 bg-neutral group-hover:bg-lightCyan text-3xl flex items-center justify-center rounded-2xl mb-6 shadow-sm border border-gray-100 group-hover:border-primary/20 transform group-hover:scale-110 group-hover:-rotate-3 transition-all duration-500">💵</div>
+                            <h4 class="font-space font-bold text-2xl text-dark mb-3 tracking-tight group-hover:text-primary transition-colors duration-300">Accesibilidad</h4>
+                            <p class="font-inter text-textMain leading-relaxed transition-opacity duration-300 group-hover:opacity-100">Precios justos y transparentes para todos, sin importar el tamaño o presupuesto inicial de tu proyecto.</p>
+                        </div>
+                    </div>
+                    <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-white p-8 md:p-10 rounded-[2rem] border border-gray-100 hover:border-primary/20 hover:shadow-[0_15px_50px_rgba(0,180,216,0.08)] hover:-translate-y-1 transition-all duration-500 group relative overflow-hidden">
+                        <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(0, 180, 216, 0.05), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                        <div class="relative z-10">
+                            <div class="w-14 h-14 bg-neutral group-hover:bg-lightCyan text-3xl flex items-center justify-center rounded-2xl mb-6 shadow-sm border border-gray-100 group-hover:border-primary/20 transform group-hover:scale-110 group-hover:-rotate-3 transition-all duration-500">⭐</div>
+                            <h4 class="font-space font-bold text-2xl text-dark mb-3 tracking-tight group-hover:text-primary transition-colors duration-300">Calidad</h4>
+                            <p class="font-inter text-textMain leading-relaxed transition-opacity duration-300 group-hover:opacity-100">No comprometemos la excelencia. Cada entrega refleja los más altos estándares profesionales del mercado.</p>
+                        </div>
+                    </div>
+                    <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-white p-8 md:p-10 rounded-[2rem] border border-gray-100 hover:border-primary/20 hover:shadow-[0_15px_50px_rgba(0,180,216,0.08)] hover:-translate-y-1 transition-all duration-500 group relative overflow-hidden">
+                        <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(0, 180, 216, 0.05), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                        <div class="relative z-10">
+                            <div class="w-14 h-14 bg-neutral group-hover:bg-lightCyan text-3xl flex items-center justify-center rounded-2xl mb-6 shadow-sm border border-gray-100 group-hover:border-primary/20 transform group-hover:scale-110 group-hover:-rotate-3 transition-all duration-500">⚡</div>
+                            <h4 class="font-space font-bold text-2xl text-dark mb-3 tracking-tight group-hover:text-primary transition-colors duration-300">Rapidez</h4>
+                            <p class="font-inter text-textMain leading-relaxed transition-opacity duration-300 group-hover:opacity-100">Entendemos urgencias. Cumplimos con los tiempos de entrega pactados porque tu tiempo es sumamente valioso.</p>
+                        </div>
+                    </div>
+                    <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-white p-8 md:p-10 rounded-[2rem] border border-gray-100 hover:border-primary/20 hover:shadow-[0_15px_50px_rgba(0,180,216,0.08)] hover:-translate-y-1 transition-all duration-500 group relative overflow-hidden">
+                        <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(0, 180, 216, 0.05), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                        <div class="relative z-10">
+                            <div class="w-14 h-14 bg-neutral group-hover:bg-lightCyan text-3xl flex items-center justify-center rounded-2xl mb-6 shadow-sm border border-gray-100 group-hover:border-primary/20 transform group-hover:scale-110 group-hover:-rotate-3 transition-all duration-500">🤝</div>
+                            <h4 class="font-space font-bold text-2xl text-dark mb-3 tracking-tight group-hover:text-primary transition-colors duration-300">Confianza</h4>
+                            <p class="font-inter text-textMain leading-relaxed transition-opacity duration-300 group-hover:opacity-100">Comunicación clara y honesta en cada etapa sobre precios, plazos y requerimientos de procesos.</p>
+                        </div>
+                    </div>
+                    <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-white p-8 md:p-10 rounded-[2rem] border border-gray-100 hover:border-primary/20 hover:shadow-[0_15px_50px_rgba(0,180,216,0.08)] hover:-translate-y-1 transition-all duration-500 group relative overflow-hidden">
+                        <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(0, 180, 216, 0.05), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                        <div class="relative z-10">
+                            <div class="w-14 h-14 bg-neutral group-hover:bg-lightCyan text-3xl flex items-center justify-center rounded-2xl mb-6 shadow-sm border border-gray-100 group-hover:border-primary/20 transform group-hover:scale-110 group-hover:-rotate-3 transition-all duration-500">💡</div>
+                            <h4 class="font-space font-bold text-2xl text-dark mb-3 tracking-tight group-hover:text-primary transition-colors duration-300">Creatividad</h4>
+                            <p class="font-inter text-textMain leading-relaxed transition-opacity duration-300 group-hover:opacity-100">Evitamos las plantillas aburridas. Entregamos soluciones frescas y modernas adaptadas a tu necesidad.</p>
+                        </div>
+                    </div>
+                    <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-white p-8 md:p-10 rounded-[2rem] border border-gray-100 hover:border-primary/20 hover:shadow-[0_15px_50px_rgba(0,180,216,0.08)] hover:-translate-y-1 transition-all duration-500 group relative overflow-hidden">
+                        <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(0, 180, 216, 0.05), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                        <div class="relative z-10">
+                            <div class="w-14 h-14 bg-neutral group-hover:bg-lightCyan text-3xl flex items-center justify-center rounded-2xl mb-6 shadow-sm border border-gray-100 group-hover:border-primary/20 transform group-hover:scale-110 group-hover:-rotate-3 transition-all duration-500">👋</div>
+                            <h4 class="font-space font-bold text-2xl text-dark mb-3 tracking-tight group-hover:text-primary transition-colors duration-300">Cercanía</h4>
+                            <p class="font-inter text-textMain leading-relaxed transition-opacity duration-300 group-hover:opacity-100">Trato amable, constante y totalmente personalizado. Tratamos tu proyecto como si fuera propio.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="py-32 relative animate-on-scroll">
+            <div class="max-w-7xl mx-auto px-4">
+                <div class="text-center mb-20">
+                    <span class="text-primary font-inter font-bold tracking-widest uppercase text-xs bg-primary/10 px-4 py-2 rounded-full mb-4 inline-block shadow-sm">Talento</span>
+                    <h2 class="font-space font-bold text-4xl md:text-5xl text-dark tracking-tight mb-4">Conoce al Equipo</h2>
+                    <p class="font-inter text-textMain text-lg max-w-2xl mx-auto opacity-80 leading-relaxed">Un grupo multidisciplinario de profesionales enfocados en hacer brillar tu proyecto en el entorno digital.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
+                    <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-white rounded-[2rem] p-8 text-center shadow-[0_10px_40px_rgba(0,0,0,0.03)] border border-gray-100 hover:border-primary/20 hover:shadow-[0_20px_60px_rgba(0,180,216,0.08)] hover:-translate-y-2 transition-all duration-500 group relative overflow-hidden">
+                        <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(0, 180, 216, 0.04), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                        <div class="relative z-10">
+                            <div class="relative w-32 h-32 mx-auto mb-8 animate-float">
+                                <div class="absolute -inset-4 bg-gradient-to-r from-primary via-blue-500 to-primary rounded-full blur-xl opacity-0 group-hover:opacity-60 transition duration-500 animate-text-shimmer bg-[length:200%_auto]"></div>
+                                <img src="../ASSETS/Yaniel.jpg" alt="Foto de Yaniel" class="w-32 h-32 object-cover rounded-full relative z-10 shadow-[0_0_20px_rgba(0,180,216,0.2)] border-[3px] border-white group-hover:border-primary grayscale group-hover:grayscale-0 group-hover:scale-110 transition duration-500">
+                            </div>
+                            <h4 class="font-space font-bold text-2xl text-dark mb-1 tracking-tight group-hover:text-primary transition-colors duration-300">Yaniel</h4>
+                            <p class="font-inter text-xs text-primary font-bold uppercase tracking-widest mb-4">Desarrollador</p>
+                            <p class="font-inter text-sm text-textMain leading-relaxed transition-opacity duration-300 group-hover:text-dark">Experto en crear interfaces fluidas, rápidas y responsivas, asegurando la mejor experiencia de usuario en cada dispositivo.</p>
+                        </div>
+                    </div>
+                    <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-white rounded-[2rem] p-8 text-center shadow-[0_10px_40px_rgba(0,0,0,0.03)] border border-gray-100 hover:border-purple-500/20 hover:shadow-[0_20px_60px_rgba(168,85,247,0.08)] hover:-translate-y-2 transition-all duration-500 group relative overflow-hidden">
+                        <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(168, 85, 247, 0.04), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                        <div class="relative z-10">
+                            <div class="relative w-32 h-32 mx-auto mb-8 animate-float" style="animation-delay: 0.5s;">
+                                <div class="absolute -inset-4 bg-gradient-to-r from-purple-500 via-pink-500 to-purple-500 rounded-full blur-xl opacity-0 group-hover:opacity-60 transition duration-500 animate-text-shimmer bg-[length:200%_auto]"></div>
+                                <img src="../ASSETS/Melvin.jpeg" alt="Foto de Melvin" class="w-32 h-32 object-cover rounded-full relative z-10 shadow-[0_0_20px_rgba(168,85,247,0.2)] border-[3px] border-white group-hover:border-purple-500 grayscale group-hover:grayscale-0 group-hover:scale-110 transition duration-500">
+                            </div>
+                            <h4 class="font-space font-bold text-2xl text-dark mb-1 tracking-tight group-hover:text-purple-600 transition-colors duration-300">Melvin</h4>
+                            <p class="font-inter text-xs text-purple-600 font-bold uppercase tracking-widest mb-4">Diseñador UI/UX</p>
+                            <p class="font-inter text-sm text-textMain leading-relaxed transition-opacity duration-300 group-hover:text-dark">Transforma ideas complejas en diseños limpios, modernos y altamente intuitivos para potenciar la conversión.</p>
+                        </div>
+                    </div>
+                    <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-white rounded-[2rem] p-8 text-center shadow-[0_10px_40px_rgba(0,0,0,0.03)] border border-gray-100 hover:border-orange-400/20 hover:shadow-[0_20px_60px_rgba(251,146,60,0.08)] hover:-translate-y-2 transition-all duration-500 group relative overflow-hidden">
+                        <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(251, 146, 60, 0.04), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                        <div class="relative z-10">
+                            <div class="relative w-32 h-32 mx-auto mb-8 animate-float" style="animation-delay: 1s;">
+                                <div class="absolute -inset-4 bg-gradient-to-r from-orange-400 via-red-400 to-orange-400 rounded-full blur-xl opacity-0 group-hover:opacity-60 transition duration-500 animate-text-shimmer bg-[length:200%_auto]"></div>
+                                <img src="../ASSETS/Chrisdavens.png" alt="Foto de Chrisdavens" class="w-32 h-32 object-cover rounded-full relative z-10 shadow-[0_0_20px_rgba(251,146,60,0.2)] border-[3px] border-white group-hover:border-orange-400 grayscale group-hover:grayscale-0 group-hover:scale-110 transition duration-500">
+                            </div>
+                            <h4 class="font-space font-bold text-2xl text-dark mb-1 tracking-tight group-hover:text-orange-500 transition-colors duration-300">Chrisdavens</h4>
+                            <p class="font-inter text-xs text-orange-500 font-bold uppercase tracking-widest mb-4">Community Manager</p>
+                            <p class="font-inter text-sm text-textMain leading-relaxed transition-opacity duration-300 group-hover:text-dark">Voz de la marca en el entorno digital. Especialista en crear conexiones genuinas y contenido de alto valor.</p>
+                        </div>
+                    </div>
+                    <div x-data="{ mouseX: 0, mouseY: 0, hover: false }" @mousemove="const rect = $el.getBoundingClientRect(); mouseX = $event.clientX - rect.left; mouseY = $event.clientY - rect.top;" @mouseenter="hover = true" @mouseleave="hover = false" class="bg-white rounded-[2rem] p-8 text-center shadow-[0_10px_40px_rgba(0,0,0,0.03)] border border-gray-100 hover:border-emerald-500/20 hover:shadow-[0_20px_60px_rgba(16,185,129,0.08)] hover:-translate-y-2 transition-all duration-500 group relative overflow-hidden">
+                        <div class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-500 ease-in-out" :style="`background: radial-gradient(500px circle at ${mouseX}px ${mouseY}px, rgba(16, 185, 129, 0.04), transparent 40%); opacity: ${hover ? 1 : 0}`"></div>
+                        <div class="relative z-10">
+                            <div class="relative w-32 h-32 mx-auto mb-8 animate-float" style="animation-delay: 1.5s;">
+                                <div class="absolute -inset-4 bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-400 rounded-full blur-xl opacity-0 group-hover:opacity-60 transition duration-500 animate-text-shimmer bg-[length:200%_auto]"></div>
+                                <img src="../ASSETS/Ricardo.jpeg" alt="Foto de Ricardo" class="w-32 h-32 object-cover rounded-full relative z-10 shadow-[0_0_20px_rgba(16,185,129,0.2)] border-[3px] border-white group-hover:border-emerald-400 grayscale group-hover:grayscale-0 group-hover:scale-110 transition duration-500">
+                            </div>
+                            <h4 class="font-space font-bold text-2xl text-dark mb-1 tracking-tight group-hover:text-emerald-600 transition-colors duration-300">Ricardo</h4>
+                            <p class="font-inter text-xs text-emerald-600 font-bold uppercase tracking-widest mb-4">Soporte Técnico</p>
+                            <p class="font-inter text-sm text-textMain leading-relaxed transition-opacity duration-300 group-hover:text-dark">Resuelve cualquier impedimento tecnológico en tiempo récord. Tu tranquilidad operativa es su principal prioridad.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-dark text-neutral py-12 text-center font-inter border-t border-white/5">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="footer-logo flex items-center justify-center gap-2 mb-6 cursor-default group">
+                <img src="../ASSETS/Icon.jpg" alt="SurfaceTask Icon" class="w-8 h-8 rounded-lg object-cover shadow-[0_0_15px_rgba(0,180,216,0.3)] group-hover:shadow-[0_0_30px_rgba(0,180,216,0.6)] group-hover:scale-110 transition-all duration-500">
+                <p class="font-space font-bold text-2xl tracking-tight group-hover:animate-text-shimmer bg-[length:200%_auto] group-hover:bg-clip-text group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-white group-hover:via-primary group-hover:to-white transition-all duration-500">Surface<span class="text-primary group-hover:text-transparent transition-colors duration-500">Task</span></p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-8 mb-10 text-sm md:text-base font-medium text-white/70">
+                <a href="https://instagram.com/surfacetask" target="_blank" rel="noopener noreferrer" class="text-primary hover:text-primaryHover transition outline-none rounded inline-flex items-center gap-1">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                    Instagram
+                </a>
+                <a href="mailto:contacto@surfacetask.com" class="hover:text-white transition outline-none rounded-md px-2 py-1">contacto@surfacetask.com</a>
+            </div>
+            <p class="text-sm text-white/40">© 2026 SurfaceTask. Todos los derechos reservados.</p>
+        </div>
+    </footer>
+
+    <!-- Botón Flotante Volver Arriba -->
+    <button x-data="{ show: false }" @scroll.window="show = window.pageYOffset > 500" x-show="show" x-transition.opacity.duration.300ms @click="window.scrollTo({ top: 0, behavior: 'smooth' })" style="display: none;" class="fixed bottom-8 right-8 bg-black hover:bg-primary text-white p-3 rounded-full shadow-2xl transition-all hover:-translate-y-1 z-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary" aria-label="Volver arriba">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 10l7-7m0 0l7 7m-7-7v18"></path></svg>
+    </button>
+
+    <script src="../JS/nosotros.js" defer></script>
+</body>
+</html>

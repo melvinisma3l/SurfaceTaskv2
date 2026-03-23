@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SurfaceTask | Hacer Pedido</title>
+    <meta name="theme-color" content="#1A1A2E">
+    <link rel="icon" type="image/jpeg" href="../ASSETS/Icon.jpg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <script src="../JS/config.js"></script>
+    <script src="../JS/app.js"></script>
+    <script src="../JS/global.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: { extend: {
+                colors: { primary:'#00B4D8', primaryHover:'#0077A8', dark:'#1A1A2E', lightCyan:'#E8F8FC', textMain:'#5E6472', neutral:'#F4F4F6' },
+                fontFamily: { space:['"Space Grotesk"','sans-serif'], inter:['"Inter"','sans-serif'] },
+                animation: { 'blob':'blob 10s infinite','text-shimmer':'text-shimmer 3s ease-out infinite alternate','float':'float 6s ease-in-out infinite','glow-pulse':'glow-pulse 3s infinite alternate' },
+                keyframes: {
+                    blob:{'0%':{transform:'translate(0px,0px) scale(1)'},'33%':{transform:'translate(30px,-50px) scale(1.1)'},'66%':{transform:'translate(-20px,20px) scale(0.9)'},'100%':{transform:'translate(0px,0px) scale(1)'}},
+                    'text-shimmer':{'0%':{backgroundPosition:'0% 50%'},'100%':{backgroundPosition:'100% 50%'}},
+                    float:{'0%,100%':{transform:'translateY(0)'},'50%':{transform:'translateY(-15px)'}},
+                    'glow-pulse':{'0%':{opacity:'0.4',transform:'scale(0.95)'},'100%':{opacity:'1',transform:'scale(1.05)'}}
+                }
+            }}
+        }
+    </script>
+    <style>
+        [x-cloak]{display:none!important}
+
+        /* Card flip */
+        .card-scene{perspective:1200px}
+        .card-body{position:relative;width:100%;height:185px;transform-style:preserve-3d;transition:transform .65s cubic-bezier(.4,0,.2,1)}
+        .card-body.flipped{transform:rotateY(180deg)}
+        .card-side{position:absolute;inset:0;backface-visibility:hidden;border-radius:1.25rem;padding:1.4rem}
+        .card-back-side{transform:rotateY(180deg)}
+
+        /* Tracker line */
+        .tline{position:relative;padding-left:3rem}
+        .tline::before{content:'';position:absolute;left:1.1rem;top:1.6rem;bottom:1.6rem;width:2px;background:linear-gradient(to bottom,#00B4D8,#E8F8FC)}
+
+        /* Scroll animate */
+        .anim{opacity:0;transform:translateY(20px);transition:opacity .55s ease,transform .55s ease}
+        .anim.show{opacity:1;transform:none}
+
+        /* Progress bar fill */
+        .bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#00B4D8,#0077A8);transition:width 1s linear}
+
+        /* Confetti */
+        @keyframes cffall{0%{transform:translateY(-10px) rotate(0);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+        .cf{position:fixed;pointer-events:none;z-index:9999;border-radius:2px;animation:cffall linear forwards}
+
+        /* Pulse ring */
+        @keyframes pring{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.4)}70%{box-shadow:0 0 0 14px rgba(34,197,94,0)}}
+        .pring{animation:pring 2s infinite}
+
+        /* Spinner */
+        @keyframes sp{to{transform:rotate(360deg)}}
+        .spin{animation:sp .8s linear infinite}
+
+        /* Onboarding slide transition */
+        .slide-enter{animation:slideIn .4s ease forwards}
+        @keyframes slideIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:translateX(0)}}
+
+        /* Input focus */
+        .inp{width:100%;border:1.5px solid #e5e7eb;padding:1rem 1.1rem;border-radius:1rem;outline:none;transition:border-color .2s,box-shadow .2s;background:#FAFAFA;font-family:'Inter',sans-serif;font-size:.9rem;color:#1A1A2E}
+        .inp:focus{border-color:#00B4D8;box-shadow:0 0 0 3px rgba(0,180,216,.1);background:#fff}
+        .inp.err{border-color:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.1)}
+        .inp::placeholder{color:#9ca3af}
+
+        ::-webkit-scrollbar{width:6px}
+        ::-webkit-scrollbar-track{background:#F4F4F6}
+        ::-webkit-scrollbar-thumb{background:#00B4D8;border-radius:99px}
+    </style>
+</head>
+<body class="font-inter text-textMain bg-neutral antialiased overflow-x-hidden selection:bg-primary selection:text-white"
+      x-data="App()" x-init="boot()">
+
+<div id="cf-wrap"></div>
+
+
+<!-- ================================================
+     NAV — idéntico al original
+================================================ -->
+<nav x-data="{open:false,sc:false}" @scroll.window="sc=(window.pageYOffset>20)"
+     :class="sc?'bg-dark/90 backdrop-blur-xl border-white/10 shadow-lg py-1':'bg-transparent border-transparent py-4'"
+     class="fixed w-full z-50 text-white transition-all duration-300 border-b">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16 items-center">
+            <a href="index.html" class="flex items-center gap-2 font-space font-bold text-2xl tracking-tight outline-none px-1 group">
+                <img src="../ASSETS/Icon.jpg" alt="Logo" class="w-8 h-8 rounded-lg object-cover shadow-[0_0_10px_rgba(0,180,216,0.2)] group-hover:shadow-[0_0_20px_rgba(0,180,216,0.6)] group-hover:scale-110 transition-all duration-500">
+                <span class="group-hover:animate-text-shimmer bg-[length:200%_auto] group-hover:bg-clip-text group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-white group-hover:via-primary group-hover:to-white transition-all duration-500">Surface<span class="text-primary group-hover:text-transparent transition-colors duration-500">Task</span></span>
+            </a>
+            <div class="hidden md:flex items-center space-x-8 font-inter font-medium text-gray-300 text-sm md:mr-12 lg:mr-24">
+                <a href="index.html" class="hover:text-white transition">Inicio</a>
+                <a href="servicios.html" class="hover:text-white transition">Servicios</a>
+                <a href="precios.html" class="hover:text-white transition">Precios</a>
+                <a href="nosotros.html" class="hover:text-white transition">Nosotros</a>
+                <a href="contacto.html" class="hover:text-white transition">Contacto</a>
+            </div>
+            <div class="hidden md:flex items-center gap-2 text-xs text-white/40">🔒 Pago seguro SSL</div>
+            <button @click="open=!open" class="md:hidden text-white focus:outline-none focus:ring-2 focus:ring-primary rounded-lg p-2 hover:bg-white/10">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+        </div>
+    </div>
+    <div x-show="open" x-transition x-cloak class="md:hidden bg-dark pb-6 px-4 border-t border-white/10 shadow-xl text-gray-300">
+        <a href="index.html" @click="open=false" class="block py-3 hover:text-white border-b border-white/5 transition">Inicio</a>
+        <a href="servicios.html" @click="open=false" class="block py-3 hover:text-white border-b border-white/5 transition">Servicios</a>
+        <a href="precios.html" @click="open=false" class="block py-3 hover:text-white border-b border-white/5 transition">Precios</a>
+        <a href="nosotros.html" @click="open=false" class="block py-3 hover:text-white border-b border-white/5 transition">Nosotros</a>
+        <a href="contacto.html" @click="open=false" class="block py-3 hover:text-white transition">Contacto</a>
+    </div>
+</nav>
+
+<!-- ================================================
+     HEADER
+================================================ -->
+<header class="relative bg-dark text-white pt-36 pb-16 overflow-hidden">
+    <div class="absolute inset-0 opacity-50 pointer-events-none" style="background-image:url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC4wMykiLz48L3N2Zz4=')"></div>
+    <div class="absolute top-1/4 -left-32 w-[30rem] h-[30rem] bg-primary rounded-full mix-blend-screen blur-[140px] opacity-20 animate-pulse pointer-events-none"></div>
+    <div class="absolute bottom-0 right-0 w-[35rem] h-[35rem] bg-purple-600 rounded-full mix-blend-screen blur-[160px] opacity-15 animate-pulse pointer-events-none" style="animation-delay:2s"></div>
+    <div class="max-w-7xl mx-auto px-4 relative z-10 text-center anim">
+        <div class="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm mb-6">
+            <span class="relative flex h-3 w-3"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span class="relative inline-flex rounded-full h-3 w-3 bg-primary"></span></span>
+            <span class="text-white/80 font-inter text-sm font-medium">Paga solo el 25% ahora · Resto al aprobar</span>
+        </div>
+        <h1 class="font-space font-bold text-4xl md:text-5xl lg:text-[3.5rem] leading-tight tracking-tight mb-4">
+            Haz tu <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary via-blue-400 to-purple-500">pedido</span>
+        </h1>
+        <p class="font-inter text-lg text-gray-400 max-w-xl mx-auto">Elige tu servicio, completa el formulario y paga de forma segura.</p>
+    </div>
+</header>
+
+<!-- ================================================
+     STEPS BAR
+================================================ -->
+<section class="relative z-20 -mt-6 max-w-3xl mx-auto px-4 anim">
+    <div class="bg-white/95 backdrop-blur-xl rounded-[2rem] px-6 py-5 shadow-[0_20px_50px_rgba(0,0,0,0.06)] border border-white">
+        <div class="flex items-start justify-between relative">
+            <div class="absolute top-5 left-[12%] right-[12%] h-0.5 bg-gray-100"></div>
+            <div class="absolute top-5 left-[12%] h-0.5 bg-primary transition-all duration-500"
+                 :style="'width:' + [0,26,52,76][Math.min(step,3)] + '%'"></div>
+            <template x-for="(s,i) in ['Servicio','Detalles','Pago','Seguimiento']" :key="i">
+                <div class="flex flex-col items-center gap-2 flex-1 relative z-10">
+                    <div class="w-10 h-10 rounded-full flex items-center justify-center font-space font-bold text-sm transition-all duration-400 border-2"
+                         :class="step>i?'bg-primary border-primary text-white shadow-[0_0_14px_rgba(0,180,216,0.4)]':step===i?'bg-white border-primary text-primary':'bg-white border-gray-200 text-gray-300'"
+                         x-text="step>i?'✓':(i+1)"></div>
+                    <span class="font-inter text-xs font-semibold text-center hidden sm:block transition-colors"
+                          :class="step>=i?'text-dark':'text-gray-300'" x-text="s"></span>
+                </div>
+            </template>
+        </div>
+    </div>
+</section>
+
+<!-- ================================================
+     MAIN GRID
+================================================ -->
+<main class="max-w-7xl mx-auto px-4 py-10 grid lg:grid-cols-3 gap-8 items-start">
+
+    <!-- LEFT: STEPS -->
+    <div class="lg:col-span-2 space-y-5">
+
+        <!-- =========== STEP 0: SERVICIO =========== -->
+        <div x-show="step===0"
+             x-transition:enter="transition duration-300" x-transition:enter-start="opacity-0 translate-y-3" x-transition:enter-end="opacity-100 translate-y-0">
+            <div class="bg-white rounded-[2rem] p-8 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100">
+                <h2 class="font-space font-bold text-2xl text-dark mb-1">Elige tu servicio</h2>
+                <p class="font-inter text-textMain text-sm mb-7">Selecciona lo que necesitas. El precio final depende de la complejidad.</p>
+                <div class="space-y-3">
+                    <template x-for="svc in catalog" :key="svc.id">
+                        <div @click="pickSvc(svc)"
+                             class="rounded-[1.25rem] p-4 border-2 cursor-pointer transition-all duration-250 group flex items-center justify-between hover:-translate-y-0.5 select-none"
+                             :class="ord.svcId===svc.id?'border-primary bg-lightCyan shadow-[0_6px_20px_rgba(0,180,216,0.1)]':'border-gray-100 bg-white hover:border-primary/40 hover:bg-neutral'">
+                            <div class="flex items-center gap-4">
+                                <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 transition-all duration-300"
+                                     :class="ord.svcId===svc.id?'bg-primary/10 border border-primary/20':'bg-neutral border border-gray-100 group-hover:bg-lightCyan'"
+                                     x-text="svc.ic"></div>
+                                <div>
+                                    <div class="font-space font-bold text-dark text-base leading-tight" x-text="svc.nombre"></div>
+                                    <div class="font-inter text-textMain text-xs mt-0.5" x-text="svc.desc"></div>
+                                    <div class="font-inter text-xs text-textMain/50 mt-0.5" x-text="'⏱ '+svc.tiempo"></div>
+                                </div>
+                            </div>
+                            <div class="text-right ml-3 flex-shrink-0">
+                                <div class="font-space font-bold text-lg" :class="ord.svcId===svc.id?'text-primary':'text-dark'" x-text="'RD$'+svc.precio.toLocaleString()"></div>
+                                <div class="text-xs text-textMain/40">desde</div>
+                            </div>
+                        </div>
+                    </template>
+                    <!-- Bundle -->
+                    <div @click="pickSvc({id:'bundle',nombre:'Bundle Estudiante',ic:'🎓',precio:900,tiempo:'24h',desc:'Diapositivas (10 slides) + Documento (5 páginas)'})"
+                         class="rounded-[1.25rem] p-4 border-2 cursor-pointer transition-all duration-250 relative overflow-hidden hover:-translate-y-0.5 select-none"
+                         :class="ord.svcId==='bundle'?'border-primary bg-lightCyan shadow-[0_6px_20px_rgba(0,180,216,0.1)]':'border-primary/30 bg-gradient-to-r from-lightCyan/60 to-white hover:border-primary'">
+                        <span class="absolute top-2.5 right-2.5 bg-primary text-white font-space font-bold text-xs px-2.5 py-0.5 rounded-full">Ahorra RD$200</span>
+                        <div class="flex items-center gap-4">
+                            <div class="text-2xl">🎓</div>
+                            <div class="flex-1">
+                                <div class="font-space font-bold text-dark">Bundle Estudiante</div>
+                                <div class="font-inter text-textMain text-xs mt-0.5">Diapositivas + Documento · Entrega 24h</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="font-space font-bold text-lg" :class="ord.svcId==='bundle'?'text-primary':'text-dark'">RD$900</div>
+                                <div class="text-xs line-through text-textMain/40">RD$1,100</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <button @click="ord.svcId && (step=1)"
+                        class="mt-7 w-full py-4 rounded-2xl font-inter font-semibold text-base transition-all duration-300 flex items-center justify-center gap-2"
+                        :class="ord.svcId?'bg-dark hover:bg-primary text-white shadow-[0_8px_20px_rgba(0,0,0,0.1)] hover:shadow-[0_8px_24px_rgba(0,180,216,0.3)] hover:-translate-y-0.5':'bg-gray-100 text-gray-400 cursor-not-allowed'">
+                    Continuar
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- =========== STEP 1: DATOS + VALIDACIÓN =========== -->
+        <div x-show="step===1" x-cloak
+             x-transition:enter="transition duration-300" x-transition:enter-start="opacity-0 translate-y-3" x-transition:enter-end="opacity-100 translate-y-0">
+            <div class="bg-white rounded-[2rem] p-8 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100">
+                <h2 class="font-space font-bold text-2xl text-dark mb-1">Tus datos</h2>
+                <p class="font-inter text-textMain text-sm mb-7">Necesitamos verificar tu identidad para procesar el pedido.</p>
+
+                <div class="space-y-5">
+                    <!-- Nombre + Apellido -->
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Nombre <span class="text-primary">*</span></label>
+                            <input x-model="ord.fname" @blur="touch('fname')" type="text" placeholder="Ej. María"
+                                   :class="errors.fname?'inp err':'inp'">
+                            <p x-show="errors.fname" class="text-red-500 text-xs mt-1" x-text="errors.fname"></p>
+                        </div>
+                        <div>
+                            <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Apellido <span class="text-primary">*</span></label>
+                            <input x-model="ord.lname" @blur="touch('lname')" type="text" placeholder="Ej. García"
+                                   :class="errors.lname?'inp err':'inp'">
+                            <p x-show="errors.lname" class="text-red-500 text-xs mt-1" x-text="errors.lname"></p>
+                        </div>
+                    </div>
+
+                    <!-- Email + Teléfono -->
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Correo electrónico <span class="text-primary">*</span></label>
+                            <input x-model="ord.email" @blur="touch('email')" type="email" placeholder="tu@correo.com"
+                                   :class="errors.email?'inp err':'inp'">
+                            <p x-show="errors.email" class="text-red-500 text-xs mt-1" x-text="errors.email"></p>
+                        </div>
+                        <div>
+                            <label class="block font-inter font-semibold text-sm text-dark mb-1.5">WhatsApp <span class="text-primary">*</span></label>
+                            <input x-model="ord.phone" @blur="touch('phone')" type="tel" placeholder="+1 809 000 0000"
+                                   :class="errors.phone?'inp err':'inp'">
+                            <p x-show="errors.phone" class="text-red-500 text-xs mt-1" x-text="errors.phone"></p>
+                        </div>
+                    </div>
+
+                    <!-- Complejidad -->
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-2">Complejidad <span class="text-primary">*</span></label>
+                        <div class="grid sm:grid-cols-2 gap-3">
+                            <div @click="ord.complexity='basico'"
+                                 class="p-4 rounded-2xl border-2 cursor-pointer transition-all duration-250 select-none"
+                                 :class="ord.complexity==='basico'?'border-primary bg-lightCyan':'border-gray-100 hover:border-primary/40'">
+                                <div class="font-space font-bold text-dark text-sm mb-0.5">Básico</div>
+                                <div class="font-inter text-textMain text-xs mb-2">Requisitos simples y claros</div>
+                                <div class="font-space font-bold text-primary text-sm" x-text="ord.svc?'RD$'+ord.svc.precio.toLocaleString():'—'"></div>
+                            </div>
+                            <div @click="ord.complexity='complejo'"
+                                 class="p-4 rounded-2xl border-2 cursor-pointer transition-all duration-250 select-none"
+                                 :class="ord.complexity==='complejo'?'border-primary bg-lightCyan':'border-gray-100 hover:border-primary/40'">
+                                <div class="font-space font-bold text-dark text-sm mb-0.5">Complejo</div>
+                                <div class="font-inter text-textMain text-xs mb-2">Múltiples revisiones / variantes</div>
+                                <div class="font-space font-bold text-primary text-sm" x-text="ord.svc?'RD$'+Math.round(ord.svc.precio*1.5).toLocaleString():'—'"></div>
+                            </div>
+                        </div>
+                        <p x-show="errors.complexity" class="text-red-500 text-xs mt-1" x-text="errors.complexity"></p>
+                    </div>
+
+                    <!-- Descripción -->
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">
+                            Descripción del proyecto <span class="text-primary">*</span>
+                            <span class="font-normal text-textMain/50 ml-1">(mín. 20 caracteres)</span>
+                        </label>
+                        <textarea x-model="ord.desc" @blur="touch('desc')" rows="4"
+                                  placeholder="Describe tu proyecto con detalle: tema, tamaño, estilo, colores, fecha de entrega..."
+                                  :class="errors.desc?'inp err':'inp'" style="resize:vertical"></textarea>
+                        <div class="flex justify-between mt-1">
+                            <p x-show="errors.desc" class="text-red-500 text-xs" x-text="errors.desc"></p>
+                            <span class="text-xs ml-auto transition-colors" :class="ord.desc.length>=20?'text-primary':'text-textMain/40'" x-text="ord.desc.length+' / 20 mín'"></span>
+                        </div>
+                    </div>
+
+                    <!-- Deadline -->
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">¿Para cuándo? (opcional)</label>
+                        <input x-model="ord.deadline" type="date" :min="today" class="inp">
+                    </div>
+                </div>
+
+                <div class="flex gap-3 mt-7">
+                    <button @click="step=0" class="px-5 py-4 rounded-2xl font-inter font-semibold text-sm text-textMain bg-neutral hover:bg-gray-200 border border-gray-200 transition-all">← Atrás</button>
+                    <button @click="validateStep1()"
+                            class="flex-1 py-4 rounded-2xl font-inter font-semibold text-base bg-dark hover:bg-primary text-white shadow-[0_8px_20px_rgba(0,0,0,0.1)] hover:shadow-[0_8px_24px_rgba(0,180,216,0.3)] hover:-translate-y-0.5 transition-all duration-300 flex items-center justify-center gap-2">
+                        Continuar — Pago seguro
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========== STEP 2: PAGO =========== -->
+        <div x-show="step===2" x-cloak
+             x-transition:enter="transition duration-300" x-transition:enter-start="opacity-0 translate-y-3" x-transition:enter-end="opacity-100 translate-y-0">
+            <div class="bg-white rounded-[2rem] p-8 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100">
+                <h2 class="font-space font-bold text-2xl text-dark mb-1">Pago inicial — 25%</h2>
+                <p class="font-inter text-textMain text-sm mb-5">
+                    Pagas <strong class="text-dark" x-text="'RD$'+deposit.toLocaleString()"></strong> ahora para confirmar.
+                    El resto (<strong class="text-dark" x-text="'RD$'+remaining.toLocaleString()"></strong>) cuando apruebes el resultado.
+                </p>
+
+                <!-- Info box -->
+                <div class="bg-lightCyan border border-primary/20 rounded-2xl p-4 flex gap-3 items-start mb-6">
+                    <span class="text-xl flex-shrink-0 mt-0.5">🔒</span>
+                    <p class="font-inter text-sm text-textMain leading-relaxed">Tu pago está protegido. El balance final se libera <strong class="text-dark">únicamente</strong> cuando apruebes el trabajo entregado.</p>
+                </div>
+
+                <!-- Tarjeta visual -->
+                <div class="card-scene mb-6">
+                    <div class="card-body" :class="card.back?'flipped':''">
+                        <div class="card-side bg-gradient-to-br from-dark via-dark to-primary/30 border border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.25)]">
+                            <div class="flex justify-between items-start mb-5">
+                                <span class="font-space font-bold text-white text-sm">Surface<span class="text-primary">Task</span></span>
+                                <div class="flex"><div class="w-6 h-6 rounded-full bg-red-500 opacity-90"></div><div class="w-6 h-6 rounded-full bg-yellow-400 opacity-90 -ml-2"></div></div>
+                            </div>
+                            <div class="font-mono text-white text-lg tracking-[.18em] mb-4 min-h-[26px]" x-text="dispCard()"></div>
+                            <div class="flex justify-between items-end">
+                                <div>
+                                    <div class="text-white/40 text-[10px] uppercase tracking-wider mb-0.5">Titular</div>
+                                    <div class="text-white font-space font-bold text-sm uppercase tracking-wide" x-text="card.name||(ord.fname+' '+ord.lname).trim()||'NOMBRE APELLIDO'"></div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-white/40 text-[10px] uppercase tracking-wider mb-0.5">Expira</div>
+                                    <div class="text-white font-space font-bold text-sm" x-text="card.exp||'MM/AA'"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-side card-back-side bg-gradient-to-br from-dark to-dark/80 border border-white/10">
+                            <div class="h-9 bg-black/60 -mx-6 -mt-6 mb-4 rounded-t-[1.25rem]"></div>
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1 h-9 bg-white/10 rounded-lg"></div>
+                                <div class="w-18 h-9 bg-white rounded-lg flex items-center justify-center px-3">
+                                    <span class="font-mono text-dark text-sm" x-text="card.cvv?'•'.repeat(card.cvv.length):'CVV'"></span>
+                                </div>
+                            </div>
+                            <p class="text-white/30 text-xs mt-2">3 dígitos al reverso de tu tarjeta</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Formulario tarjeta con validación -->
+                <div class="space-y-4">
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Número de tarjeta <span class="text-primary">*</span></label>
+                        <input x-model="card.number" @input="fmtCard()" @blur="touchCard('number')" type="text" placeholder="0000 0000 0000 0000" maxlength="19"
+                               :class="cerrors.number?'inp err font-mono tracking-widest text-lg':'inp font-mono tracking-widest text-lg'">
+                        <p x-show="cerrors.number" class="text-red-500 text-xs mt-1" x-text="cerrors.number"></p>
+                    </div>
+                    <div>
+                        <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Nombre en la tarjeta <span class="text-primary">*</span></label>
+                        <input x-model="card.name" @blur="touchCard('name')" type="text" placeholder="NOMBRE APELLIDO" style="text-transform:uppercase"
+                               :class="cerrors.name?'inp err':'inp'">
+                        <p x-show="cerrors.name" class="text-red-500 text-xs mt-1" x-text="cerrors.name"></p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Vencimiento <span class="text-primary">*</span></label>
+                            <input x-model="card.exp" @input="fmtExp()" @blur="touchCard('exp')" type="text" placeholder="MM/AA" maxlength="5"
+                                   :class="cerrors.exp?'inp err font-mono tracking-wider text-lg':'inp font-mono tracking-wider text-lg'">
+                            <p x-show="cerrors.exp" class="text-red-500 text-xs mt-1" x-text="cerrors.exp"></p>
+                        </div>
+                        <div>
+                            <label class="block font-inter font-semibold text-sm text-dark mb-1.5">CVV <span class="text-primary">*</span></label>
+                            <input x-model="card.cvv" @focus="card.back=true" @blur="card.back=false;touchCard('cvv')" type="text" placeholder="•••" maxlength="4"
+                                   :class="cerrors.cvv?'inp err font-mono tracking-widest text-lg':'inp font-mono tracking-widest text-lg'">
+                            <p x-show="cerrors.cvv" class="text-red-500 text-xs mt-1" x-text="cerrors.cvv"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hint demo -->
+                <div class="mt-4 bg-yellow-50 border border-yellow-200/70 rounded-2xl p-3.5 flex gap-2.5 items-start">
+                    <span class="text-base flex-shrink-0">💡</span>
+                    <p class="font-inter text-xs text-textMain leading-relaxed">
+                        <strong class="text-dark">Demo:</strong> Usa <code class="bg-white border border-gray-200 px-1.5 py-0.5 rounded text-dark font-mono">4242 4242 4242 4242</code> · <code class="bg-white border border-gray-200 px-1 rounded font-mono">12/28</code> · <code class="bg-white border border-gray-200 px-1 rounded font-mono">123</code>
+                    </p>
+                </div>
+
+                <!-- Estado del pago -->
+                <div x-show="payError" x-cloak class="mt-3 bg-red-50 border border-red-200 rounded-2xl p-3.5 flex gap-2 items-center">
+                    <span class="text-base flex-shrink-0">❌</span>
+                    <p class="font-inter text-xs text-red-700" x-text="payError"></p>
+                </div>
+
+                <div class="flex gap-3 mt-6">
+                    <button @click="step=1" class="px-5 py-4 rounded-2xl font-inter font-semibold text-sm text-textMain bg-neutral hover:bg-gray-200 border border-gray-200 transition-all">← Atrás</button>
+                    <button @click="doPay()"
+                            :disabled="paying"
+                            class="flex-1 py-4 rounded-2xl font-inter font-semibold text-base text-white transition-all duration-300 flex items-center justify-center gap-2"
+                            :class="paying?'bg-primary/70 cursor-not-allowed':'bg-primary hover:bg-primaryHover shadow-[0_0_20px_rgba(0,180,216,0.3)] hover:shadow-[0_0_40px_rgba(0,180,216,0.5)] hover:-translate-y-0.5'">
+                        <span x-show="!paying" x-text="'🔒  Pagar  RD$'+deposit.toLocaleString()"></span>
+                        <span x-show="paying" class="flex items-center gap-2">
+                            <svg class="spin w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                            </svg>
+                            Procesando...
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =========== STEP 3: CONFIRMACIÓN + TRACKER + RESEÑA =========== -->
+        <div x-show="step===3" x-cloak
+             x-transition:enter="transition duration-400" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100">
+
+            <!-- Success -->
+            <div class="bg-white rounded-[2rem] p-8 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100 text-center mb-5">
+                <div class="w-20 h-20 bg-green-50 border-2 border-green-200 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 pring">✓</div>
+                <h2 class="font-space font-bold text-3xl text-dark mb-2">¡Pago confirmado!</h2>
+                <p class="font-inter text-textMain max-w-md mx-auto text-sm leading-relaxed">
+                    Orden <strong class="text-primary" x-text="'#'+ord.id"></strong> registrada. El equipo ya revisó tu solicitud.
+                </p>
+                <p class="font-inter text-xs text-textMain/40 mt-2" x-text="'📧 Resumen para: '+ord.email"></p>
+            </div>
+
+            <!-- Tracker -->
+            <div class="bg-white rounded-[2rem] p-8 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100 mb-5">
+                <div class="flex items-center justify-between mb-5 flex-wrap gap-3">
+                    <div>
+                        <h3 class="font-space font-bold text-xl text-dark mb-0.5">Tracker en vivo</h3>
+                        <p class="font-inter text-textMain text-xs">Tu proyecto en tiempo real</p>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-space font-bold text-2xl transition-colors" :class="timeLeft==='¡Listo!'?'text-green-500':'text-primary'" x-text="timeLeft"></div>
+                        <div class="font-inter text-xs text-textMain/40">tiempo estimado</div>
+                    </div>
+                </div>
+                <div class="h-2 bg-gray-100 rounded-full mb-7 overflow-hidden">
+                    <div class="bar-fill" :style="'width:'+progress+'%'"></div>
+                </div>
+                <div class="tline space-y-5">
+                    <template x-for="(t,i) in tracker" :key="i">
+                        <div class="flex items-start gap-4 relative">
+                            <div class="absolute -left-[2.8rem] w-9 h-9 rounded-full flex items-center justify-center text-sm border-2 transition-all duration-500 flex-shrink-0"
+                                 :class="t.done?'bg-primary border-primary text-white shadow-[0_0_12px_rgba(0,180,216,0.4)]':t.active?'bg-lightCyan border-primary text-primary':'bg-neutral border-gray-200 text-gray-300'"
+                                 x-text="t.done?'✓':t.ic"></div>
+                            <div class="flex-1 pt-1">
+                                <div class="font-space font-bold text-sm transition-colors" :class="t.done||t.active?'text-dark':'text-gray-300'" x-text="t.label"></div>
+                                <div class="font-inter text-xs mt-0.5 transition-colors" :class="t.active?'text-primary':'text-textMain/40'" x-text="t.sub"></div>
+                            </div>
+                            <div x-show="t.active" class="flex items-center gap-1.5 pt-1.5 flex-shrink-0">
+                                <span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span></span>
+                                <span class="font-inter text-xs font-semibold text-primary">En curso</span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Estado de pagos -->
+            <div class="bg-white rounded-[2rem] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100 mb-5">
+                <h4 class="font-space font-bold text-dark mb-4">Estado de pagos</h4>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center py-2.5 border-b border-gray-100">
+                        <div>
+                            <div class="font-inter font-semibold text-sm text-green-600">✅ Depósito inicial (25%)</div>
+                            <div class="font-inter text-xs text-textMain/50 mt-0.5">Pagado · Confirmado</div>
+                        </div>
+                        <div class="font-space font-bold text-green-600" x-text="'RD$'+deposit.toLocaleString()"></div>
+                    </div>
+                    <div class="flex justify-between items-center py-2.5">
+                        <div>
+                            <div class="font-inter font-semibold text-sm text-textMain/60">🔒 Balance final (75%)</div>
+                            <div class="font-inter text-xs text-textMain/40 mt-0.5">Se libera al aprobar el proyecto</div>
+                        </div>
+                        <div class="font-space font-bold text-textMain/50" x-text="'RD$'+remaining.toLocaleString()"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RESEÑA DEL SERVICIO -->
+            <div class="bg-white rounded-[2rem] p-8 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100 mb-5">
+                <h4 class="font-space font-bold text-xl text-dark mb-1">Deja tu opinión</h4>
+                <p class="font-inter text-textMain text-sm mb-6">¿Cómo fue tu experiencia al ordenar? Nos ayuda a mejorar.</p>
+
+                <div x-show="!reviewSent">
+                    <!-- Stars -->
+                    <div class="flex gap-2 mb-5">
+                        <template x-for="n in [1,2,3,4,5]" :key="n">
+                            <button @click="review.stars=n"
+                                    class="text-3xl transition-transform hover:scale-110 active:scale-95"
+                                    :class="n<=review.stars?'text-yellow-400':'text-gray-200'"
+                                    x-text="'★'"></button>
+                        </template>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Nombre público</label>
+                            <input x-model="review.name" type="text" placeholder="Ej. Carlos M." class="inp">
+                        </div>
+                        <div>
+                            <label class="block font-inter font-semibold text-sm text-dark mb-1.5">Tu experiencia</label>
+                            <textarea x-model="review.text" rows="3" placeholder="Cuéntanos cómo fue el proceso de ordenar..." class="inp" style="resize:vertical"></textarea>
+                        </div>
+                        <button @click="submitReview()"
+                                :disabled="!review.name.trim()||!review.text.trim()||review.stars===0"
+                                class="w-full py-3.5 rounded-2xl font-inter font-semibold text-sm transition-all duration-300"
+                                :class="review.name.trim()&&review.text.trim()&&review.stars>0?'bg-dark hover:bg-primary text-white shadow-[0_4px_14px_rgba(0,0,0,0.1)] hover:shadow-[0_4px_18px_rgba(0,180,216,0.3)] hover:-translate-y-0.5':'bg-gray-100 text-gray-400 cursor-not-allowed'">
+                            Enviar opinión ✍️
+                        </button>
+                    </div>
+                </div>
+
+                <div x-show="reviewSent" x-cloak class="text-center py-6">
+                    <div class="text-4xl mb-3">🎉</div>
+                    <div class="font-space font-bold text-dark text-lg mb-1">¡Gracias por tu opinión!</div>
+                    <p class="font-inter text-textMain text-sm">Tu reseña fue enviada y ayuda a otros usuarios.</p>
+                </div>
+            </div>
+
+            <div class="flex gap-3 flex-wrap">
+                <a href="index.html" class="flex-1 min-w-[120px] py-4 rounded-2xl font-inter font-semibold text-sm text-center text-textMain bg-neutral hover:bg-gray-200 border border-gray-200 transition-all">← Inicio</a>
+                <a :href="'https://wa.me/18091234567?text=Hola!+Orden+%23'+ord.id" target="_blank"
+                   class="flex-1 min-w-[160px] py-4 rounded-2xl font-inter font-semibold text-sm text-center bg-dark hover:bg-primary text-white shadow-[0_8px_20px_rgba(0,0,0,0.1)] hover:shadow-[0_8px_24px_rgba(0,180,216,0.3)] hover:-translate-y-0.5 transition-all duration-300">
+                    💬 Contactar equipo
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT: RESUMEN STICKY -->
+    <div class="lg:col-span-1">
+        <div class="sticky top-24 space-y-4">
+            <div class="bg-white rounded-[2rem] p-6 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100">
+                <h3 class="font-space font-bold text-dark text-lg mb-5">Tu pedido</h3>
+                <div x-show="ord.svc" class="bg-lightCyan border border-primary/20 rounded-2xl p-4 mb-5">
+                    <div class="flex items-center gap-3 mb-2">
+                        <span class="text-2xl" x-text="ord.svc?.ic"></span>
+                        <div>
+                            <div class="font-space font-bold text-dark text-sm" x-text="ord.svc?.nombre"></div>
+                            <div class="font-inter text-xs text-textMain" x-text="ord.svc?.tiempo"></div>
+                        </div>
+                    </div>
+                    <span x-show="ord.complexity"
+                          class="inline-block px-2.5 py-1 rounded-full text-xs font-inter font-semibold"
+                          :class="ord.complexity==='complejo'?'bg-purple-100 text-purple-600':'bg-primary/10 text-primary'"
+                          x-text="ord.complexity==='complejo'?'⚡ Alta complejidad':'✓ Básico'"></span>
+                </div>
+                <div x-show="!ord.svc" class="bg-neutral rounded-2xl p-5 text-center mb-5 border border-dashed border-gray-200">
+                    <div class="text-2xl mb-1">📋</div>
+                    <p class="font-inter text-xs text-textMain/50">Elige un servicio</p>
+                </div>
+                <div class="space-y-2 mb-5 font-inter text-sm">
+                    <div class="flex justify-between"><span class="text-textMain">Total</span><span class="font-semibold text-dark" x-text="ord.svc?'RD$'+total.toLocaleString():'—'"></span></div>
+                    <div class="flex justify-between"><span class="text-textMain">Pagas ahora (25%)</span><span class="font-bold text-green-600" x-text="ord.svc?'RD$'+deposit.toLocaleString():'—'"></span></div>
+                    <div class="h-px bg-gray-100"></div>
+                    <div class="flex justify-between"><span class="font-space font-bold text-dark">Al aprobar (75%)</span><span class="font-space font-bold text-primary" x-text="ord.svc?'RD$'+remaining.toLocaleString():'—'"></span></div>
+                </div>
+                <div class="space-y-2 pt-4 border-t border-gray-100 font-inter text-xs text-textMain">
+                    <div class="flex gap-2"><span class="text-primary font-bold">✓</span> Entrega garantizada</div>
+                    <div class="flex gap-2"><span class="text-primary font-bold">✓</span> Revisiones incluidas</div>
+                    <div class="flex gap-2"><span class="text-primary font-bold">✓</span> 75% solo si apruebas</div>
+                    <div class="flex gap-2"><span class="text-primary font-bold">✓</span> Respuesta &lt; 2 horas</div>
+                </div>
+                <div class="mt-4 bg-green-50 border border-green-100 rounded-xl p-3 flex items-center gap-2">
+                    <span class="relative flex h-2.5 w-2.5 flex-shrink-0"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span></span>
+                    <span class="font-inter text-xs font-semibold text-green-700">Equipo disponible ahora</span>
+                </div>
+            </div>
+            <div class="bg-white rounded-[2rem] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100">
+                <div class="flex gap-3">
+                    <div class="w-10 h-10 bg-lightCyan border border-primary/20 rounded-xl flex items-center justify-center text-xl flex-shrink-0">💬</div>
+                    <div>
+                        <div class="font-space font-bold text-dark text-sm mb-1">¿Tienes dudas?</div>
+                        <p class="font-inter text-xs text-textMain leading-relaxed mb-2">Escríbenos, respondemos rápido.</p>
+                        <a href="contacto.html" class="font-inter text-xs font-semibold text-primary hover:text-primaryHover transition-colors">Ir a contacto →</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- FOOTER — idéntico al original -->
+<footer class="bg-dark text-neutral py-12 text-center font-inter border-t border-white/5">
+    <div class="max-w-7xl mx-auto px-4">
+        <div class="footer-logo flex items-center justify-center gap-2 mb-6 cursor-default group">
+            <img src="../ASSETS/Icon.jpg" alt="SurfaceTask Icon" class="w-8 h-8 rounded-lg object-cover shadow-[0_0_15px_rgba(0,180,216,0.3)] group-hover:shadow-[0_0_30px_rgba(0,180,216,0.6)] group-hover:scale-110 transition-all duration-500">
+            <p class="font-space font-bold text-2xl tracking-tight group-hover:animate-text-shimmer bg-[length:200%_auto] group-hover:bg-clip-text group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-white group-hover:via-primary group-hover:to-white transition-all duration-500">Surface<span class="text-primary group-hover:text-transparent transition-colors duration-500">Task</span></p>
+        </div>
+        <div class="flex flex-wrap justify-center gap-8 mb-10 text-sm font-medium text-white/70">
+            <a href="https://instagram.com/surfacetask" target="_blank" class="text-primary hover:text-primaryHover transition inline-flex items-center gap-1">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                Instagram
+            </a>
+            <a href="mailto:contacto@surfacetask.com" class="hover:text-white transition">contacto@surfacetask.com</a>
+        </div>
+        <p class="text-sm text-white/40">© 2026 SurfaceTask. Todos los derechos reservados.</p>
+    </div>
+</footer>
+
+<script>
+// Scroll reveal
+const obs = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){e.target.classList.add('show');obs.unobserve(e.target);}}),{threshold:.1});
+document.querySelectorAll('.anim').forEach(el => obs.observe(el));
+
+document.addEventListener('alpine:init', () => {
+    Alpine.data('App', () => ({
+
+
+        // ── CHECKOUT ──
+        step: 0,
+        today: new Date().toISOString().split('T')[0],
+        catalog: [
+            {id:'diapositivas', ic:'📊', nombre:'Diapositivas',          precio:500,  tiempo:'24–48h',    desc:'Presentaciones persuasivas para pitches y exposiciones.'},
+            {id:'documentos',   ic:'📝', nombre:'Edición de Documentos', precio:300,  tiempo:'12–24h',    desc:'Formato profesional y corrección de estilo para reportes.'},
+            {id:'video',        ic:'🎬', nombre:'Edición de Video',       precio:800,  tiempo:'48–72h',    desc:'Montaje dinámico con corrección de color para redes y YouTube.'},
+            {id:'software',     ic:'💻', nombre:'Soporte de Software',    precio:400,  tiempo:'Mismo día', desc:'Instalación, configuración y resolución de errores.'},
+            {id:'web',          ic:'🌐', nombre:'Página Web',             precio:3000, tiempo:'5–10 días', desc:'Sitios web modernos, responsivos y optimizados.'},
+        ],
+        ord: { svcId:'', svc:null, fname:'', lname:'', email:'', phone:'', complexity:'', desc:'', deadline:'', id:'' },
+        errors: {},
+        card: { number:'', name:'', exp:'', cvv:'', back:false },
+        cerrors: {},
+        paying: false,
+        payError: '',
+        tracker: [
+            {ic:'💳', label:'Pago confirmado',      sub:'25% recibido y verificado',        done:false, active:false},
+            {ic:'👀', label:'Revisión de solicitud', sub:'El equipo analiza tu pedido',      done:false, active:false},
+            {ic:'⚙️', label:'En producción',         sub:'Trabajando en tu proyecto',        done:false, active:false},
+            {ic:'🔍', label:'Control de calidad',    sub:'Revisión final antes de entrega',  done:false, active:false},
+            {ic:'🎁', label:'¡Proyecto listo!',      sub:'El 75% se desbloquea ahora',       done:false, active:false},
+        ],
+        progress: 0,
+        timeLeft: '',
+        review: { stars:0, name:'', text:'' },
+        reviewSent: false,
+
+        get total() {
+            if (!this.ord.svc) return 0;
+            return this.ord.complexity==='complejo' ? Math.round(this.ord.svc.precio*1.5) : this.ord.svc.precio;
+        },
+        get deposit()   { return this.total ? Math.round(this.total*0.25) : 0; },
+        get remaining() { return this.total - this.deposit; },
+
+        boot() {
+            // Leer sesión directamente de localStorage (sin depender de safeStorage global)
+            var raw = null;
+            try { raw = localStorage.getItem('st_user'); } catch(e) {}
+            if (!raw && window.safeStorage) raw = window.safeStorage.getItem('st_user');
+            
+            if (!raw) {
+                window.location.href = 'index.html';
+                return;
+            }
+
+            // Pre-rellenar email y nombre del usuario logueado
+            try {
+                var u = JSON.parse(raw);
+                if (u.email && !this.ord.email) this.ord.email = u.email;
+                if (u.name) {
+                    var parts = u.name.split(' ');
+                    if (parts[0] && !this.ord.fname) this.ord.fname = parts[0];
+                    if (parts[1] && !this.ord.lname) this.ord.lname = parts.slice(1).join(' ');
+                }
+                if (u.phone && !this.ord.phone) this.ord.phone = u.phone;
+            } catch(e) {}
+
+            // Pre-seleccionar servicio desde URL ?s=video
+            const p = new URLSearchParams(window.location.search);
+            const id = p.get('s');
+            if (id) { const s = this.catalog.find(c=>c.id===id); if(s) this.pickSvc(s); }
+        },
+
+        pickSvc(svc) { this.ord.svcId=svc.id; this.ord.svc=svc; },
+
+        touch(field) {
+            const v = { fname:'Nombre requerido', lname:'Apellido requerido', email:'Correo inválido', phone:'WhatsApp requerido', complexity:'Selecciona complejidad', desc:'Mínimo 20 caracteres' };
+            if (field==='email' && this.ord.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.ord.email)) { this.errors.email='Correo inválido'; return; }
+            if (field==='desc' && this.ord.desc.trim().length<20 && this.ord.desc.trim()!=='') { this.errors.desc='Mínimo 20 caracteres'; return; }
+            if (!this.ord[field]||this.ord[field].toString().trim()==='') { this.errors[field]=v[field]||'Campo requerido'; }
+            else { delete this.errors[field]; }
+        },
+
+        validateStep1() {
+            this.errors = {};
+            let ok = true;
+            const checks = {
+                fname: v => !v.trim() && 'Nombre requerido',
+                lname: v => !v.trim() && 'Apellido requerido',
+                email: v => !v.trim() ? 'Correo requerido' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? 'Correo inválido' : false,
+                phone: v => !v.trim() && 'WhatsApp requerido',
+                complexity: v => !v && 'Selecciona una complejidad',
+                desc: v => v.trim().length<20 && 'Mínimo 20 caracteres',
+            };
+            for (const [k,fn] of Object.entries(checks)) {
+                const err = fn(this.ord[k]);
+                if (err) { this.errors[k]=err; ok=false; }
+            }
+            if (ok) this.step=2;
+        },
+
+        touchCard(f) {
+            const v = { number:'Número inválido', name:'Nombre requerido', exp:'Fecha inválida', cvv:'CVV inválido' };
+            if (!this.card[f]||this.card[f].trim()==='') { this.cerrors[f]=v[f]; return; }
+            if (f==='number'&&this.card.number.replace(/\s/g,'').length<16) { this.cerrors.number='Número incompleto'; return; }
+            if (f==='exp') {
+                const parts=this.card.exp.split('/');
+                if(parts.length!==2||parts[0].length!==2||parts[1].length!==2){ this.cerrors.exp='Formato MM/AA'; return; }
+            }
+            if (f==='cvv'&&this.card.cvv.length<3) { this.cerrors.cvv='CVV muy corto'; return; }
+            delete this.cerrors[f];
+        },
+
+        fmtCard() {
+            let v = this.card.number.replace(/\D/g,'').substring(0,16);
+            this.card.number = v.replace(/(.{4})/g,'$1 ').trim();
+        },
+        fmtExp() {
+            let v = this.card.exp.replace(/\D/g,'');
+            if (v.length>=2) v=v.substring(0,2)+'/'+v.substring(2,4);
+            this.card.exp=v;
+        },
+        dispCard() {
+            const n = this.card.number;
+            if (!n) return '•••• •••• •••• ••••';
+            return n.padEnd(19,'•').substring(0,19);
+        },
+
+        doPay() {
+            // Validate card fields
+            this.cerrors = {};
+            let ok = true;
+            if (!this.card.number||this.card.number.replace(/\s/g,'').length<16) { this.cerrors.number='Número de tarjeta incompleto'; ok=false; }
+            if (!this.card.name||!this.card.name.trim()) { this.cerrors.name='Ingresa el nombre de la tarjeta'; ok=false; }
+            if (!this.card.exp||this.card.exp.length<5) { this.cerrors.exp='Fecha inválida (MM/AA)'; ok=false; }
+            if (!this.card.cvv||this.card.cvv.length<3) { this.cerrors.cvv='CVV inválido'; ok=false; }
+            if (!ok) return;
+
+            // Simulate card validation
+            const raw = this.card.number.replace(/\s/g,'');
+            if (raw !== '4242424242424242') {
+                this.payError = 'Tarjeta declinada. Usa la tarjeta de demo: 4242 4242 4242 4242';
+                return;
+            }
+            this.payError = '';
+            this.paying = true;
+
+            setTimeout(async () => {
+                this.paying = false;
+                this.ord.id = 'ST-' + Date.now().toString().slice(-6);
+
+                // ── Guardar pedido ──────────────────────────────────────
+                const userRaw = safeStorage.getItem('st_user');
+                const user    = userRaw ? JSON.parse(userRaw) : {};
+                const orderData = {
+                    userId:     user.uid   || user.email || 'anon',
+                    userEmail:  user.email || '',
+                    userName:   user.name  || '',
+                    service:    this.ord.svc.nombre,
+                    icon:       this.ord.svc.ic,
+                    desc:       this.ord.desc,
+                    complexity: this.ord.complexity,
+                    phone:      this.ord.phone,
+                    deadline:   this.ord.deadline,
+                    total:      this.total,
+                    deposit:    this.deposit,
+                    status:     'pendiente',
+                    createdAt:  new Date().toISOString(),
+                };
+
+                try {
+                    if (typeof _fbReady !== 'undefined' && _fbReady && ST_DB) {
+                        // Guardar en Firestore
+                        const ref = await ST_DB.collection('orders').add({
+                            ...orderData,
+                            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                        this.ord.id = ref.id;
+                    } else {
+                        // Fallback localStorage
+                        const orders = JSON.parse(safeStorage.getItem('st_orders') || '[]');
+                        orders.unshift({ id: this.ord.id, ...orderData });
+                        safeStorage.setItem('st_orders', JSON.stringify(orders));
+                    }
+                } catch(e) {
+                    console.error('Error guardando pedido:', e);
+                }
+                // ───────────────────────────────────────────────────────
+
+                this.step = 3;
+                this.$nextTick(() => { this.startTracker(); this.confetti(); });
+            }, 2400);
+        },
+
+        startTracker() {
+            const SECS=60, stages=[8,18,36,50,60];
+            let el=0, si=0;
+            this.tracker[0].active=true;
+            const iv=setInterval(()=>{
+                el++;
+                this.progress=Math.min((el/SECS)*100,100);
+                const left=Math.max(SECS-el,0);
+                const m=Math.floor(left/60),s=left%60;
+                this.timeLeft=left===0?'¡Listo!':(m>0?`${m}m ${s}s`:`${s}s`);
+                if(si<stages.length&&el>=stages[si]){
+                    this.tracker[si].done=true;this.tracker[si].active=false;si++;
+                    if(si<this.tracker.length)this.tracker[si].active=true;
+                }
+                if(el>=SECS)clearInterval(iv);
+            },1000);
+        },
+
+        confetti() {
+            const colors=['#00B4D8','#0077A8','#1A1A2E','#FBBF24','#A78BFA','#E8F8FC'];
+            const w=document.getElementById('cf-wrap');
+            for(let i=0;i<80;i++){
+                setTimeout(()=>{
+                    const p=document.createElement('div');
+                    p.className='cf';
+                    p.style.cssText=`left:${Math.random()*100}vw;top:-8px;width:${Math.random()*7+4}px;height:${Math.random()*7+4}px;background:${colors[Math.floor(Math.random()*colors.length)]};animation-duration:${Math.random()*2+2.5}s;animation-delay:${Math.random()*1.2}s;transform:rotate(${Math.random()*360}deg)`;
+                    w.appendChild(p);
+                    setTimeout(()=>p.remove(),5000);
+                },i*30);
+            }
+        },
+
+        submitReview() {
+            if (!this.review.name.trim()||!this.review.text.trim()||this.review.stars===0) return;
+            this.reviewSent=true;
+        }
+    }));
+});
+</script>
+</body>
+</html>
